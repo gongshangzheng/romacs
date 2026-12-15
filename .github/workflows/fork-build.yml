@@ -1,0 +1,50 @@
+name: Fork build
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux check and release build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libclang-dev libfontconfig-dev libfreetype-dev \
+            zlib1g-dev fonts-dejavu-core
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Check the whole workspace
+        run: cargo check --locked --workspace --all-targets
+      - name: Build release binaries
+        run: tools/build-release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: romacs-linux-${{ github.sha }}
+          path: |
+            target/release/romacs-vm-gui
+            target/release/romacs-keeper
+            target/release/romacs-mcp
+            target/release/romacs-agent-host
+            target/release/romacs-browser
+            target/release/romacs-mail
+            target/release/romacs-remote
+            target/release/romacs-relay
+            target/release/romacs-attach-tool
+          retention-days: 7
